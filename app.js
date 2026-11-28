@@ -16,7 +16,7 @@ const RULES=[
  ['Health & Grooming',['medicine','haircut','biotin','doctor','salon']],
  ['Utilities & Study',['a4','photocopy','recharge','sheet','print','book','pen','notebook']],
  ['Personal & Friends',['russian night','happy','mukul','parshad','gift','party']],
- ['Food',['ladu','manchuriyan','momos','ghee','cold-drink','cold drink','bhal puri','chai','food','lunch','dinner','burger','pizza']]
+ ['Food',['golgappa','gol gappa','chowmin','chowmein','chow mein','ladu','manchuriyan','momos','ghee','cold-drink','cold drink','bhal puri','chai','food','lunch','dinner','burger','pizza']]
 ];
 function guess(n){n=String(n).toLowerCase();for(const[d,ks]of RULES)if(ks.some(k=>n.includes(k)))return d;return 'Other'}
 function clean(n){return String(n).replace(/\s+/g,' ').replace(/^[\s\-–]+|[\s\-–]+$/g,'').replace(/\s-\s/g,' – ')}
@@ -94,7 +94,32 @@ const SEED=`- 12000 + 500 mummy
 311 cng
 21/11
 10 bus ticket
-250 bla bla`;
+250 bla bla
+50 rapido
+10 bus ticket
+22/11
+40 food
+23/11
+15 bus ticket
+44 rapido
+250 bla bla
+10 bus ticket
+24/11
+10 bus ticket
+250 bla bla
+42 rapido
+10 nut cracker ( food )
+10 bus ticket
+20 parshad
+25/11
+615 cng
+200 petrol
+40 golgappa
+100 chowmin
+27/11
+200 cng
+28/11
+25 bus ticket`;
 function seed(){const p=parseNote(SEED,'2026-11');return{active:'2026-11',months:{'2026-11':{pool:p.pool,items:p.items}}}}
 let S,custom=[],sel=null,selDom=null,q='',filt='all',lastDel=null,toastT;
 function norm(){if(!Array.isArray(S.recurring))S.recurring=[]}
