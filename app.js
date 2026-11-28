@@ -15,8 +15,8 @@ const RULES=[
  ['Accessories',['mobile cover','cover','charger','cable']],
  ['Health & Grooming',['medicine','haircut','biotin','doctor','salon']],
  ['Utilities & Study',['a4','photocopy','recharge','sheet','print','book','pen','notebook']],
- ['Personal & Friends',['russian night','happy','mukul','parshad','gift','party']],
- ['Food',['golgappa','gol gappa','chowmin','chowmein','chow mein','ladu','manchuriyan','momos','ghee','cold-drink','cold drink','bhal puri','chai','food','lunch','dinner','burger','pizza']]
+ ['Personal & Friends',['russian night','happy','mukul','gift','party']],
+ ['Food',['parshad','golgappa','gol gappa','chowmin','chowmein','chow mein','ladu','manchuriyan','momos','ghee','cold-drink','cold drink','bhal puri','chai','food','lunch','dinner','burger','pizza']]
 ];
 function guess(n){n=String(n).toLowerCase();for(const[d,ks]of RULES)if(ks.some(k=>n.includes(k)))return d;return 'Other'}
 function clean(n){return String(n).replace(/\s+/g,' ').replace(/^[\s\-–]+|[\s\-–]+$/g,'').replace(/\s-\s/g,' – ')}
@@ -154,6 +154,11 @@ function fmtDate(d){const dt=new Date(d+'T00:00:00');return WD[dt.getDay()]+', '
 /* ---------- UI ---------- */
 const $=s=>document.querySelector(s);
 function arc(cx,cy,r0,r1,a0,a1){const p=(r,a)=>[(cx+r*Math.cos(a)).toFixed(2),(cy+r*Math.sin(a)).toFixed(2)],P0=p(r1,a0),P1=p(r1,a1),P2=p(r0,a1),P3=p(r0,a0),lg=a1-a0>Math.PI?1:0;return`M${P0}A${r1} ${r1} 0 ${lg} 1 ${P1}L${P2}A${r0} ${r0} 0 ${lg} 0 ${P3}Z`}
+function domDetail(st){
+ const its=M().items.filter(i=>i.domain===selDom).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:0),tot=its.reduce((a,i)=>a+i.amt,0),mn=MN[st.m-1].slice(0,3);
+ if(!its.length)return'';
+ return`<div class="ddl"><div class="ddh"><span><span class="dot" style="background:${dcolor(selDom)};display:inline-block;margin-right:6px"></span><b>${esc(selDom)}</b> · ${its.length} entries</span><b class="num">${inr(tot)}</b></div><div class="ddb">${its.map(i=>`<button class="dri" data-a="pickday" data-d="${i.date}"><span class="drd num">${+i.date.slice(8)} ${mn}</span><span class="drn">${esc(i.name)}</span><span class="num">${inr(i.amt)}</span></button>`).join('')}</div><div style="font-size:.7rem;color:var(--mut);margin-top:6px">Tap an entry to open that day.</div></div>`
+}
 function donut(st){
  const ents=Object.entries(st.dom).sort((a,b)=>b[1]-a[1]);
  if(!ents.length)return'<div class="k"><div class="s">No expenses yet</div></div>';
@@ -169,7 +174,7 @@ function donut(st){
   c=`<text x="110" y="92" text-anchor="middle" font-size="9" fill="var(--mut)">SELECTED</text><text x="110" y="108" text-anchor="middle" font-size="11" font-weight="700" fill="var(--tx)">${esc(nm)}</text><text x="110" y="126" text-anchor="middle" font-size="14" font-weight="800" fill="var(--tx)">${inr(st.dom[selDom])}</text><text x="110" y="140" text-anchor="middle" font-size="9" fill="var(--mut)">${(st.dom[selDom]/st.spent*100).toFixed(1)}%</text>`}
  else c=`<text x="110" y="104" text-anchor="middle" font-size="9" fill="var(--mut)">TOTAL SPENT</text><text x="110" y="126" text-anchor="middle" font-size="17" font-weight="800" fill="var(--tx)">${inr(st.spent)}</text>`;
  const leg=ents.map(([d,v])=>`<button class="lr ${selDom===d?'on':selDom?'dim':''}" data-a="domain" data-d="${esc(d)}"><span class="dot" style="background:${dcolor(d)}"></span><span class="n">${esc(d)}</span><span class="num">${inr(v)} · ${(v/st.spent*100).toFixed(1)}%</span></button>`).join('');
- return`<div class="donutbox"><svg viewBox="0 0 220 220" width="210" height="210" style="overflow:visible;flex:none">${paths}${c}</svg><div class="leg">${leg}${selDom?'<button class="chip" data-a="cleardom" style="margin-top:6px">Clear selection</button>':''}</div></div>`;
+ return`<div class="donutbox"><svg viewBox="0 0 220 220" width="210" height="210" style="overflow:visible;flex:none">${paths}${c}</svg><div class="leg">${leg}${selDom?'<button class="chip" data-a="cleardom" style="margin-top:6px">Clear selection</button>':''}</div></div>`+(selDom?domDetail(st):'');
 }
 function bars(st){
  const W=640,H=160,bw=W/st.D;let mx=1,peak=0;
