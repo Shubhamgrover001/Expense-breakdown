@@ -44,6 +44,52 @@ function prepare(src, w, h) {
   x.putImageData(im, 0, 0);
   return c;
 }
+/* The English reader does not know the ₹ sign and often returns 2, 3, 7 or % instead, turning ₹640 into 3640.
+   So the shape of the first symbol of each number is compared with ₹ and with the digit that was read. */
+const SHAPE_FONTS = ['system-ui', 'Roboto', 'Arial', 'Segoe UI', 'Times New Roman', 'Courier New'];
+const shapes = {};
+function shapeOf(dark, x0, y0, x1, y1) {
+  let a = x1, b = y1, c = x0, d = y0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (dark(x, y) > 105) { a = Math.min(a, x); b = Math.min(b, y); c = Math.max(c, x + 1); d = Math.max(d, y + 1); }
+  if (c - a < 3 || d - b < 6) return null;
+  const o = new Float32Array(560);
+  let mean = 0, len = 0;
+  for (let j = 0; j < 28; j++) for (let i = 0; i < 20; i++) {
+    for (const u of [.25, .75]) for (const v of [.25, .75]) o[j * 20 + i] += dark(Math.floor(a + (i + u) * (c - a) / 20), Math.floor(b + (j + v) * (d - b) / 28));
+    mean += o[j * 20 + i] / 560;
+  }
+  for (let i = 0; i < 560; i++) { o[i] -= mean; len += o[i] ** 2; }
+  len = Math.sqrt(len) || 1;
+  return o.map(v => v / len);
+}
+function likeness(shape, ch) {
+  shapes[ch] ||= SHAPE_FONTS.flatMap(f => [400, 700].map(w => {
+    const c = document.createElement('canvas'); c.width = c.height = 160;
+    const x = c.getContext('2d', { willReadFrequently: true }); x.font = `${w} 100px "${f}"`.replace('"system-ui"', 'system-ui'); x.fillText(ch, 30, 120);
+    const p = x.getImageData(0, 0, 160, 160).data;
+    return shapeOf((X, Y) => p[(Y * 160 + X) * 4 + 3], 0, 0, 160, 160);
+  })).filter(Boolean);
+  return Math.max(0, ...shapes[ch].map(t => { let s = 0; for (let i = 0; i < 560; i++) s += t[i] * shape[i]; return s; }));
+}
+function textWithRupees(data, canvas) {
+  if (!data.blocks) return data.text;
+  const W = canvas.width, H = canvas.height, px = canvas.getContext('2d').getImageData(0, 0, W, H).data;
+  const dark = (x, y) => x < 0 || y < 0 || x >= W || y >= H ? 0 : 255 - px[(y * W + x) * 4];
+  const fix = w => {
+    const first = w.symbols[0], rest = w.text.slice(first ? first.text.length : 0);
+    if (!first || !(/^\d/.test(rest) || !rest) || first.text === '₹') return w.text;
+    const shape = shapeOf(dark, first.bbox.x0, first.bbox.y0, first.bbox.x1, first.bbox.y1), r = shape ? likeness(shape, '₹') : 0;
+    if (r < .72 || (/^\d$/.test(first.text) && likeness(shape, first.text) > r - .2)) return w.text;
+    /* Count the separate marks: sometimes ₹ was skipped, not misread, and every digit is already right. */
+    let marks = 0, inside = false;
+    for (let x = w.bbox.x0; x < w.bbox.x1; x++) { let ink = false; for (let y = w.bbox.y0; y < w.bbox.y1 && !ink; y++) ink = dark(x, y) > 105; if (ink && !inside) marks++; inside = ink; }
+    return '₹' + (marks > w.symbols.length ? w.text : rest);
+  };
+  return data.blocks.flatMap(b => b.paragraphs).flatMap(p => p.lines).map(l => l.words.map((w, i) => {
+    const gap = i ? w.bbox.x0 - l.words[i - 1].bbox.x1 : 0;
+    return (i ? (gap > (l.bbox.y1 - l.bbox.y0) * 1.2 ? '    ' : ' ') : '') + fix(w);
+  }).join('')).join('\n');
+}
 async function readCanvases(list, job, tell) {
   if (!window.Tesseract) await loadScript(VENDOR + 'tesseract.min.js');
   if (job !== scanJob) return '';
@@ -64,7 +110,7 @@ async function readCanvases(list, job, tell) {
   for (const mode of ['3', '6']) {
     await w.setParameters({ tessedit_pageseg_mode: mode, preserve_interword_spaces: '1' });
     const out = [];
-    for (page = 0; page < list.length; page++) { out.push((await Promise.race([w.recognize(list[page]), failed])).data.text); if (job !== scanJob) return ''; }
+    for (page = 0; page < list.length; page++) { out.push(textWithRupees((await Promise.race([w.recognize(list[page], {}, { text: true, blocks: true }), failed])).data, list[page])); if (job !== scanJob) return ''; }
     const text = out.join('\n');
     best = mode === '3' ? text : text + '\n' + best;
     if (parseBill(best).sure) break;

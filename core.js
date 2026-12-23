@@ -136,7 +136,7 @@ function allItems(S) { return Object.keys(S.months).sort().flatMap(k => S.months
 /* What you chose last time for the same item wins over the keyword guess. */
 function recall(S, name) {
   const k = nameKey(name);
-  return allItems(S).filter(i => nameKey(i.name) === k).sort((a, b) => a.date < b.date ? 1 : -1)[0] || null;
+  return allItems(S).filter(i => nameKey(i.name) === k).reduce((a, b) => !a || b.date >= a.date ? b : a, null);
 }
 
 function monthStats(S, ym, now = new Date()) {

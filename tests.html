@@ -32,6 +32,8 @@ t('bill: online invoice',()=>eq(B('Tax Invoice\nReliance Digital\nInvoice Date: 
 t('bill: fuel',()=>eq(B('INDIAN OIL\nVerma Filling Station\nDt 09-12-26 08:15\nPETROL\nRate 94.77\nVolume 5.28\nAmount Rs 500.00\nCASH'),[500,'Indian Oil','2026-12-09','Cash','Transport']));
 t('bill: no future dates',()=>eq([parseBill('Valid till 30/12/2027\nTotal 50',now).date,parseBill('28 Dec\nTotal 50',now).date],[null,'2025-12-28']));
 t('bill: warnings',()=>eq([!!parseBill('Payment failed\n₹50',now).warn,!!parseBill('Received from Aman\n₹50',now).warn,parseBill('Paid to Aman\n₹50',now).warn],[true,true,'']));
+t('bill: received',()=>eq(B('Received from\nRiya Shah\n₹900\n10 Dec 2026\nUPI').slice(0,2),[900,'Riya Shah']));
+t('newest category wins on the same day',()=>{const s=S0();s.months['2026-12'].items.push(I('2026-12-23',1,'zz',{domain:'A'}),I('2026-12-23',1,'zz',{domain:'B'}));eq(recall(s,'ZZ').domain,'B')});
 t('bill: unreadable',()=>eq(B('~~ .. |'),[null,'',null,'','Other']));
 document.getElementById('o').textContent=R.join('\n')+'\n\n'+R.filter(x=>x.startsWith('FAIL')).length+' failed of '+R.length;
 </script>

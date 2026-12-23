@@ -17,7 +17,7 @@ function makePdf(st){
  ln(16);T('Date',40,9,1);T('Day',90,9,1);T('Expenses',130,9,1);R('Total',555,9,1);
  for(let d=1;d<=st.D;d++){
   const k=st.ym+'-'+pad(d),its=st.by[k]||[],dt=new Date(st.y,st.m-1,d);
-  const txt=its.length?its.map(i=>i.name+' ('+inr(i.amt)+')').join(', '):'No spend';
+  const txt=its.length?its.map(i=>(/[A-Za-z0-9]/.test(pdfSafe(i.name))?i.name:i.domain+' item')+' ('+inr(i.amt)+')').join(', '):'No spend';
   const L=wrapTxt(pdfSafe(txt).replace(/\\\(/g,'(').replace(/\\\)/g,')'),72);
   L.forEach((l,j)=>{ln(j?11:15);if(j===0){T(d+' '+MN[st.m-1].slice(0,3),40,9);T(WD[dt.getDay()],90,9);if(its.length)R(inr(st.dayTot(d)),555,9,1)}T(l,130,9)});
  }

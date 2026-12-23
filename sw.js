@@ -1,4 +1,4 @@
-const CACHE = "expense-breakdown-v6";
+const CACHE = "expense-breakdown-v7";
 const SCAN = "expense-scan-v1"; // the large bill reader files, kept between app updates
 const ASSETS = ["./", "./index.html", "./manifest.json", "./styles.css", "./core.js", "./pdf.js", "./bill.js", "./scan.js", "./app.js", "./icon-192.png", "./icon-512.png"];
 

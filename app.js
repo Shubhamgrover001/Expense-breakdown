@@ -46,7 +46,12 @@ function toast(msg, undo) {
   t.classList.add('on'); clearTimeout(toastT);
   toastT = setTimeout(() => t.classList.remove('on'), undo ? 6000 : 3000);
 }
-function modal(h) { $('#sheet').innerHTML = h; const d = $('#modal'); if (!d.open) d.showModal(); d.scrollTop = 0; }
+function modal(h) {
+  $('#sheet').innerHTML = h;
+  /* Tie each label to the field after it, so tapping the label works and screen readers announce it. */
+  $('#sheet').querySelectorAll('label:not([for])').forEach((l, i) => { const f = l.nextElementSibling; if (f?.matches('input,select,textarea')) { f.id ||= 'field' + i; l.htmlFor = f.id; } });
+  const d = $('#modal'); if (!d.open) d.showModal(); d.scrollTop = 0;
+}
 function closeModal() { const d = $('#modal'); if (d.open) d.close(); }
 
 /* ---------- Helpers ---------- */
@@ -153,7 +158,7 @@ function planHTML(st) {
   ${section('Budgets', bud || empty('Set a monthly limit for a category and see how much of it is left.'), `<button class="link" data-a="budgets">${B.length ? 'Edit' : 'Set'} budgets</button>`)}
   </div><div>
   ${section('Savings goals', goals || empty('Name something you are saving for and see how much to put aside each month.'), '<button class="link" data-a="goalnew">Add goal</button>')}
-  ${section('Udhaar', (open.length ? `<p class="small mut">You will get ${inr(T.owed)}. You have to give ${inr(T.owe)}.</p>` : '') + (debts || empty('Keep track of money you lent or borrowed, or split a bill with friends.')) + (done ? `<p class="small mut" style="padding-top:8px">${done} settled</p>` : ''), '<span><button class="link" data-a="split">Split a bill</button> <button class="link" data-a="debtnew">Add</button></span>')}
+  ${section('Udhaar', (open.length ? `<p class="small mut">You will get ${inr(T.owed)}. You have to give ${inr(T.owe)}.</p>` : '') + (debts || empty('Keep track of money you lent or borrowed, or split a bill with friends.')) + (done ? `<button class="link" data-a="settled">Show ${done} settled</button>` : ''), '<span><button class="link" data-a="split">Split a bill</button> <button class="link" data-a="debtnew">Add</button></span>')}
   </div></div>`;
 }
 
@@ -275,6 +280,8 @@ const ACT = {
   billadd: () => billForm(), billedit: d => billForm(byId(S.recurring, d.id)), goalnew: () => goalForm(), goaledit: d => goalForm(byId(S.goals, d.id)), debtnew: () => debtForm(), debtedit: d => debtForm(byId(S.debts, d.id)),
   goaladd: d => { const g = byId(S.goals, d.id); modal(`<h2>Add money</h2><p class="mut small">${esc(g.name)} needs ${inr(goalPlan(g).need)} more.</p><form id="fgoaladd" data-id="${esc(g.id)}"><label>Amount in ₹</label>${money('amt')}${buttons('Add money')}</form>`); },
   pay: d => { const b = bills(S, S.active).find(x => x.id === d.id), st = stats(); if (!b || b.paid) return; change(`${b.name} marked paid`, () => { const rec = { id: uid(), date: st.cur ? isoOf(new Date()) : b.date, amt: b.amt, name: b.name, domain: b.domain, rid: b.id }; if (b.pay) rec.pay = b.pay; putItem(rec); }); },
+  settled: () => modal(`<h2>Settled udhaar</h2>${S.debts.filter(d => d.settled).sort((a, b) => a.settled < b.settled ? 1 : -1).map(d => `<div class="li"><span class="t"><b>${esc(d.person)}, ${inr(d.amt)}</b><span>${d.dir === 'owed' ? 'Paid you back' : 'You paid back'} on ${dShort(d.settled)}${d.note ? ' for ' + esc(d.note) : ''}</span></span><button class="link" data-a="reopen" data-id="${esc(d.id)}">Reopen</button></div>`).join('')}<div class="row"><button class="btn alt" data-a="close">Close</button></div>`),
+  reopen: d => { const x = byId(S.debts, d.id); change(`${x.person} reopened`, () => { x.settled = null; }); },
   settle: d => { const x = byId(S.debts, d.id); change(`Settled with ${x.person}`, () => { x.settled = isoOf(new Date()); }); },
   remove: d => change('Deleted', () => { if (d.k === 'item') { const f = findItem(d.id); S.months[f[0]].items = S.months[f[0]].items.filter(i => i.id !== d.id); } else { const k = { bill: 'recurring', goal: 'goals', debt: 'debts' }[d.k]; S[k] = S[k].filter(x => x.id !== d.id); } }),
   undo: () => { if (!undoState) return; const u = JSON.parse(undoState); S = u.S; custom = u.custom; undoState = null; save(); render(); $('#toast').classList.remove('on'); },
@@ -325,7 +332,7 @@ const SUBMIT = {
     change(`Split with ${who.join(', ')}`, () => { putItem({ id: uid(), date: today, amt: s.mine, name, domain: recall(S, name)?.domain || guess(name), pay: d.get('pay') }); who.forEach(p => S.debts.push({ id: uid(), person: p, amt: s.each, dir: 'owed', note: name, date: today, settled: null })); });
   }
 };
-const people = d => [...new Set(String(d.get('people')).split(',').map(clean).filter(Boolean).map(x => x.slice(0, 40)))];
+const people = d => String(d.get('people')).split(',').map(x => clean(x).slice(0, 40)).filter((x, i, l) => x && l.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i);
 function upsert(list, f, rec, label, extra = {}) { const old = byId(S[list], f.dataset.id); change(`${label} ${old ? 'updated' : 'added'}`, () => { if (old) Object.assign(old, rec); else S[list].push({ id: uid(), ...extra, ...rec }); }); }
 document.addEventListener('submit', e => { e.preventDefault(); if (Object.hasOwn(SUBMIT, e.target.id)) SUBMIT[e.target.id](new FormData(e.target), e.target); });
 

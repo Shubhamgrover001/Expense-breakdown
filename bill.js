@@ -67,10 +67,10 @@ function findName(lines, upi) {
   const tidy = s => { s = clean(s.replace(/[|_~©®*"“”<>{}\[\]\\]+/g, ' ').replace(/\s{2,}.*$/, '').replace(/^[^a-z0-9]+|[^a-z0-9).]+$/gi, '')).slice(0, 60); return s === s.toUpperCase() ? s.toLowerCase().replace(/(^|[\s&(-])[a-z]/g, c => c.toUpperCase()) : s; };
   const words = s => (s.match(/[a-z]/gi) || []).length >= 3;
   if (upi) for (let k = 0; k < lines.length; k++) {
-    const m = lines[k].match(/^\W*(?:paid\s+to|payment\s+to|sent\s+to|transferred\s+to|money\s+sent\s+to|to)\b\s*:?\s*(.*)$/i);
+    const m = lines[k].match(/^\W*(?:paid\s+to|payment\s+to|sent\s+to|transferred\s+to|money\s+sent\s+to|received\s+from|to)\b\s*:?\s*(.*)$/i);
     if (!m) continue;
     const s = words(m[1]) ? m[1] : lines[k + 1] || '';
-    if (words(s) && !/@|bank account/i.test(s)) return tidy(s.replace(/\s*(₹|rs\.?\s*\d|[%=]\s*\d).*$/i, ''));
+    if (words(s) && !/@|bank account/i.test(s)) return tidy(s.replace(/\s*(₹|rs\.?\s*\d|[%=]\s*\d).*$/i, '').replace(/\s+\d[\d,.]+$/, ''));
   }
   const skip = /invoice|receipt|\bbill\b|gst|fssai|\bph\b|phone|mobile|\btel|www|http|@|date|time|table|order|welcome|thank|original|duplicate|cash memo|success|completed|payment|paid|transaction|google pay|phonepe|paytm|\bbhim\b|\bupi\b|\brupees\b|road|street|nagar|floor|sector|total|amount|share|\b(am|pm)\b/i;
   const s = lines.slice(0, 8).find(l => words(l) && !skip.test(l) && (l.match(/[a-z]/gi) || []).length > l.replace(/\s/g, '').length * .6);
