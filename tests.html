@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><title>Expense tests</title><pre id="o"></pre>
+<script src="core.js"></script>
+<script src="bill.js"></script>
+<script>
+const R=[];const t=(n,f)=>{try{f();R.push('PASS '+n)}catch(e){R.push('FAIL '+n+': '+e.message)}};
+const eq=(a,b)=>{a=JSON.stringify(a);b=JSON.stringify(b);if(a!==b)throw Error(a+' should be '+b)};
+const now=new Date(2026,11,23),I=(date,amt,name,x)=>({id:uid(),date,amt,name,domain:guess(name),...x});
+const S0=()=>({active:'2026-12',months:{'2026-11':{pool:1000,items:[I('2026-11-05',100,'cng'),I('2026-11-28',500,'cng')],budgets:{}},'2026-12':{pool:1000,items:[I('2026-12-05',300,'cng'),I('2026-12-23',50,'chai',{pay:'UPI'})],budgets:{}}},recurring:[],goals:[],debts:[]});
+t('whole-word categories',()=>eq(['chocolate','coca cola','ola','bus ticket','momos','open mic','250 ml milk','biscuit'].map(guess),['Food','Food','Transport','Transport','Food','Other','Food','Other']));
+t('decimal and comma amounts',()=>eq([parseLine('99.50 chai'),parseLine('₹1,200 rent'),parseLine('chai'),parseLine('0 x')],[{amt:99.5,name:'chai'},{amt:1200,name:'rent'},null,null]));
+t('quick add payment word',()=>eq([parseQuick('250 bla bla cash'),parseQuick('20 card')],[{amt:250,name:'bla bla',pay:'Cash'},{amt:20,name:'card'}]));
+t('note import',()=>{const p=parseNote('- 12000 + 500 extra\n7/11\n99.50 chai\n25 - ghee -\nhello\n31/11\n5 x','2026-11');eq([p.pool,p.items.map(i=>[i.date,i.amt,i.name]),p.skipped],[12500,[['2026-11-07',99.5,'chai'],['2026-11-07',25,'ghee']],2])});
+t('note round trip',()=>{const s=S0();eq(parseNote(noteText(s,'2026-12'),'2026-12').items.map(i=>[i.date,i.amt,i.name]),s.months['2026-12'].items.map(i=>[i.date,i.amt,i.name]))});
+t('money format',()=>eq([inr(1234567),inr(99.5),inr(-20),inr(0.1+0.2)],['₹12,34,567','₹99.50','−₹20','₹0.30']));
+t('old data kept',()=>{const o={active:'2026-11',months:{'2026-11':{pool:12500,items:[{id:'a1',date:'2026-11-07',amt:500,name:'x',domain:'Food'}]}}};const s=sanitize(o);eq([s.months['2026-11'].items,s.months['2026-11'].pool,s.recurring,s.goals],[o.months['2026-11'].items,12500,[],[]])});
+t('hostile backup cleaned',()=>{const s=sanitize({active:'"><x',months:{'2026-11':{pool:'1e999',items:[{id:'"><img src=x onerror=1>',date:'2026-11-07',amt:5,name:'x',domain:'Food'},{date:'"><b>',amt:5},{date:'2026-11-31',amt:5},{date:'2026-11-01',amt:'NaN'}]},'bad':{},'2026-13':{items:[]}},recurring:'x',goals:[null],debts:[{amt:-1}]});eq([s.active,Object.keys(s.months),s.months['2026-11'].items.length,/^[\w-]+$/.test(s.months['2026-11'].items[0].id),s.months['2026-11'].pool,s.debts.length],['2026-11',['2026-11'],1,true,0,0])});
+t('broken backup refused',()=>eq([sanitize(null),sanitize({}),sanitize({months:{}})],[null,null,null]));
+t('month totals and allowance',()=>{const s=monthStats(S0(),'2026-12',now);eq([s.spent,s.rem,s.left,r2(s.pace),s.pay],[350,650,9,77.78,{'Not set':300,UPI:50}])});
+t('same-period comparison',()=>{const c=compareMonths(S0(),'2026-12',now);eq([c.before,c.now,c.pct,c.ups],[100,350,250,[['Transport',200],['Food',50]]])});
+t('forecast',()=>eq([forecast(S0(),'2026-12',now),forecast(S0(),'2026-11',now)],[{total:472,over:-528},null]));
+t('bills paid, late, due',()=>{const s=S0();s.recurring=[{id:'r1',name:'cng',amt:300,day:5},{id:'r2',name:'gym',amt:10,day:20},{id:'r3',name:'wifi',amt:10,day:25}];eq(bills(s,'2026-12',now).map(b=>[!!b.paid,b.late,b.inDays]),[[true,false,-18],[false,true,-3],[false,false,2]])});
+t('goal plan',()=>eq([goalPlan({target:1000,saved:100,by:'2027-03-23'},now),goalPlan({target:10,saved:10,by:null},now).need],[{need:900,months:3,perMonth:300,late:false},0]));
+t('split adds up',()=>{const s=splitEqual(100,2);eq([s,r2(s.mine+2*s.each)],[{each:33.33,mine:33.34},100])});
+t('search filters',()=>eq([searchItems(S0(),{q:'cng'}).length,searchItems(S0(),{pay:'UPI'}).length,searchItems(S0(),{min:300}).length,searchItems(S0(),{q:'cng',max:200}).length],[3,1,2,1]));
+t('csv formula guard',()=>{if(!csvText([I('2026-12-01',1,'=1+1')]).includes("\"'=1+1\""))throw Error('not guarded')});
+const B=(txt)=>{const b=parseBill(txt,now);return[b.amt,b.name,b.date,b.pay,b.domain]};
+t('bill: restaurant',()=>eq(B('SHARMA SWEETS & RESTAURANT\n12 MG Road, Delhi\nPh: 9876543210\nGSTIN: 07ABCDE1234F1Z5\nTAX INVOICE\nBill No: 4521  Date: 21/12/2026 20:14\nItem Qty Rate Amt\nPaneer Tikka 1 240.00 240.00\nButter Naan 4 45.00 180.00\nSub Total 420.00\nCGST 2.5% 10.50\nSGST 2.5% 10.50\nGrand Total 441.00\nCash 500.00\nChange 59.00'),[441,'Sharma Sweets & Restaurant','2026-12-21','Cash','Food']));
+t('bill: google pay',()=>eq(B('To Ramesh Kumar\n₹1,250\nCompleted\n18 Dec 2026, 7:42 pm\nHDFC Bank 4821\nUPI transaction ID\n634512345678\nGoogle Pay'),[1250,'Ramesh Kumar','2026-12-18','UPI','Other']));
+t('bill: rupee read as 2',()=>{const b=parseBill('Paid to\nBla Bla Cab\n2250\n18 Dec 2026\nUPI Ref No 634512345678',now);eq([b.amt,b.amounts.includes(2250),b.domain],[250,true,'Transport'])});
+t('bill: phonepe',()=>eq(B('Transaction Successful\n07:42 pm on 05 Dec 2026\nPaid to\nApollo Pharmacy %389\napollo@ybl\nTransaction ID T2612051942\nDebited from XXXX4821 %389\nUTR: 634512345678'),[389,'Apollo Pharmacy','2026-12-05','UPI','Health & Grooming']));
+t('bill: online invoice',()=>eq(B('Tax Invoice\nReliance Digital\nInvoice Date: 2026-11-30\nMobile Cover 1 499.00\nTotal Amount\nRs. 1,499.50\nPaid by Visa card ending 1234'),[1499.5,'Reliance Digital','2026-11-30','Card','Accessories']));
+t('bill: fuel',()=>eq(B('INDIAN OIL\nVerma Filling Station\nDt 09-12-26 08:15\nPETROL\nRate 94.77\nVolume 5.28\nAmount Rs 500.00\nCASH'),[500,'Indian Oil','2026-12-09','Cash','Transport']));
+t('bill: no future dates',()=>eq([parseBill('Valid till 30/12/2027\nTotal 50',now).date,parseBill('28 Dec\nTotal 50',now).date],[null,'2025-12-28']));
+t('bill: warnings',()=>eq([!!parseBill('Payment failed\n₹50',now).warn,!!parseBill('Received from Aman\n₹50',now).warn,parseBill('Paid to Aman\n₹50',now).warn],[true,true,'']));
+t('bill: unreadable',()=>eq(B('~~ .. |'),[null,'',null,'','Other']));
+document.getElementById('o').textContent=R.join('\n')+'\n\n'+R.filter(x=>x.startsWith('FAIL')).length+' failed of '+R.length;
+</script>
